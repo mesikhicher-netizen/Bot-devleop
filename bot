@@ -1,0 +1,60 @@
+import time
+import requests
+from datetime import datetime, timezone
+
+TOKEN = "8431196415:AAEZ3WwrKWWIW1L0J8t4xgBDk5SyIOKDQMA"
+CHANNEL_USERNAME = "@masterwin_prediction"
+REGISTER_URL = "https://masterwin.games/register?invitecode=179672244056"
+SLEEP_SECONDS = 1
+
+SEND_URL = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
+
+def compute_period_and_result(dt_utc):
+    yyyymmdd = dt_utc.strftime("%Y%m%d")
+    hours = dt_utc.hour
+    minutes = dt_utc.minute
+    seconds = dt_utc.second
+    total_minutes = hours * 60 + minutes
+    period_number = 10001 + total_minutes
+    period = f"{yyyymmdd}1000{period_number}"
+    kd3 = period[-3:]
+    sum_last3 = sum(int(ch) for ch in kd3)
+    result = "BIG" if sum_last3 >= 14 else "SMALL"
+    sec_left = 60 - seconds if seconds != 0 else 0
+    return period, result, sec_left
+
+def build_message(period, result):
+    return (
+        "𝗠𝗔𝗦𝗧𝗘𝗥 𝗪𝗜𝗡 𝗣𝗥𝗘𝗗𝗜𝗖𝗧𝗜𝗢𝗡 🌟\n\n"
+        f"®️𝗥𝗘𝗚𝗜𝗦𝗧𝗘𝗥 : {REGISTER_URL}\n\n"
+        f"💎𝗣𝗘𝗥𝗜𝗢𝗗 : {period}\n"
+        f"📈𝗥𝗘𝗦𝗨𝗟𝗧  : {result}"
+    )
+
+def send_to_channel(text):
+    try:
+        r = requests.post(
+            SEND_URL,
+            data={"chat_id": CHANNEL_USERNAME, "text": text, "disable_web_page_preview": True},
+            timeout=15,
+        )
+        if not r.ok:
+            print("Telegram API error:", r.status_code, r.text, flush=True)
+        else:
+            print("Sent OK:", datetime.now().isoformat(), flush=True)
+    except Exception as e:
+        print("Send exception:", e, flush=True)
+
+def main():
+    print("MasterWin Prediction Bot started...", flush=True)
+    last_sent_period = None
+    while True:
+        now_utc = datetime.now(timezone.utc)
+        period, result, _ = compute_period_and_result(now_utc)
+        if period != last_sent_period:
+            send_to_channel(build_message(period, result))
+            last_sent_period = period
+        time.sleep(SLEEP_SECONDS)
+
+if __name__ == "__main__":
+    main()
